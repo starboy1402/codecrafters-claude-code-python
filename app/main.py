@@ -18,10 +18,13 @@ def main():
         raise RuntimeError("OPENROUTER_API_KEY is not set")
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
-
-    chat = client.chat.completions.create(
+    messages=[{"role": "user", "content": args.p}]
+    
+    
+    while True:
+        chat = client.chat.completions.create(
         model="anthropic/claude-haiku-4.5",
-        messages=[{"role": "user", "content": args.p}],
+        messages=messages,
         tools=[
             {
                 "type": "function",
@@ -43,29 +46,37 @@ def main():
         ],
     )
 
-    if not chat.choices or len(chat.choices) == 0:
-        raise RuntimeError("no choices in response")
+        if not chat.choices or len(chat.choices) == 0:
+            raise RuntimeError("no choices in response")
 
-    # You can use print statements as follows for debugging, they'll be visible when running tests.
-    print("Logs from your program will appear here!", file=sys.stderr)
+    
 
-    message = chat.choices[0].message
+        message = chat.choices[0].message
+        messages.append(message)
 
-    if message.tool_calls and len(message.tool_calls) > 0:
-        tool_call = message.tool_calls[0]
-        function_name = tool_call.function.name
+        if message.tool_calls and len(message.tool_calls) > 0:
+            for tool_call in message.tool_calls:
+                function_name = tool_call.function.name
 
         # OpenAI-compatible APIs return function arguments as a JSON string.
-        function_args = json.loads(tool_call.function.arguments)
+                function_args = json.loads(tool_call.function.arguments)
 
-        if function_name == "Read":
-            file_path = function_args["file_path"]
-            with open(file_path, "r") as f:
-                sys.stdout.write(f.read())
-            return
-
-    print(message.content if message.content is not None else "")
-
+                if function_name == "Read":
+                    file_path = function_args["file_path"]
+                    try:
+                        with open(file_path, "r") as f:
+                            file_contents = f.read()
+                    except Exception as e:
+                        file_contents = f"Error reading file: {str(e)}"
+                    messages.append(
+                    {
+                        "role": "tool",
+                        "name": function_name,
+                        "content": file_contents,
+                    })
+                else:
+                    print(message.content if message.content is not None else "")
+                break
 
 if __name__ == "__main__":
     main()
