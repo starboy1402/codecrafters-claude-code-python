@@ -58,7 +58,7 @@ def main():
             for tool_call in message.tool_calls:
                 function_name = tool_call.function.name
 
-        # OpenAI-compatible APIs return function arguments as a JSON string.
+                # OpenAI-compatible APIs return function arguments as a JSON string.
                 function_args = json.loads(tool_call.function.arguments)
 
                 if function_name == "Read":
@@ -71,12 +71,12 @@ def main():
                     messages.append(
                     {
                         "role": "tool",
-                        "name": function_name,
+                        "tool_call_id": tool_call.id,
                         "content": file_contents,
                     })
-                else:
-                    print(message.content if message.content is not None else "")
-                break
+        else:
+            print(message.content if message.content is not None else "")
+            break
 
 if __name__ == "__main__":
     main()
