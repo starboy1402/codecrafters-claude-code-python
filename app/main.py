@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import sys
 
@@ -48,8 +49,22 @@ def main():
     # You can use print statements as follows for debugging, they'll be visible when running tests.
     print("Logs from your program will appear here!", file=sys.stderr)
 
-    # TODO: Uncomment the following line to pass the first stage
-    print(chat.choices[0].message.content)
+    message = chat.choices[0].message
+
+    if message.tool_calls and len(message.tool_calls) > 0:
+        tool_call = message.tool_calls[0]
+        function_name = tool_call.function.name
+
+        # OpenAI-compatible APIs return function arguments as a JSON string.
+        function_args = json.loads(tool_call.function.arguments)
+
+        if function_name == "Read":
+            file_path = function_args["file_path"]
+            with open(file_path, "r") as f:
+                sys.stdout.write(f.read())
+            return
+
+    print(message.content if message.content is not None else "")
 
 
 if __name__ == "__main__":
