@@ -18,38 +18,56 @@ def main():
         raise RuntimeError("OPENROUTER_API_KEY is not set")
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
-    messages=[{"role": "user", "content": args.p}]
-    
-    
+    messages = [{"role": "user", "content": args.p}]
+
     while True:
         chat = client.chat.completions.create(
-        model="anthropic/claude-haiku-4.5",
-        messages=messages,
-        tools=[
-            {
-                "type": "function",
-                "function": {
-                    "name": "Read",
-                    "description": "Read and return the contents of a file",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "file_path": {
-                                "type": "string",
-                                "description": "The path to the file to read",
-                            }
+            model="anthropic/claude-haiku-4.5",
+            messages=messages,
+            tools=[
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "Read",
+                        "description": "Read and return the contents of a file",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "file_path": {
+                                    "type": "string",
+                                    "description": "The path to the file to read",
+                                }
+                            },
+                            "required": ["file_path"],
                         },
-                        "required": ["file_path"],
                     },
                 },
-            }
-        ],
-    )
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "Write",
+                        "description": "Write content to a file",
+                        "parameters": {
+                            "type": "object",
+                            "required": ["file_path", "content"],
+                            "properties": {
+                                "file_path": {
+                                    "type": "string",
+                                    "description": "The path of the file to write to",
+                                },
+                                "content": {
+                                    "type": "string",
+                                    "description": "The content to write to the file",
+                                },
+                            },
+                        },
+                    },
+                }
+            ],
+        )
 
         if not chat.choices or len(chat.choices) == 0:
             raise RuntimeError("no choices in response")
-
-    
 
         message = chat.choices[0].message
         messages.append(message)
@@ -69,14 +87,32 @@ def main():
                     except Exception as e:
                         file_contents = f"Error reading file: {str(e)}"
                     messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": tool_call.id,
-                        "content": file_contents,
-                    })
+                        {
+                            "role": "tool",
+                            "tool_call_id": tool_call.id,
+                            "content": file_contents,
+                        }
+                    )
+                elif function_name == "Write":
+                    file_path = function_args["file_path"]
+                    content = function_args["content"]
+                    try:
+                        with open(file_path, "w") as f:
+                            f.write(content)
+                        result = "File written successfully"
+                    except Exception as e:
+                        result = f"Error writing file: {str(e)}"
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": tool_call.id,
+                            "content": result,
+                        }
+                    )
         else:
             print(message.content if message.content is not None else "")
             break
+
 
 if __name__ == "__main__":
     main()
